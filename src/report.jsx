@@ -1,12 +1,14 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { ArrowLeft, Camera, Check, Crosshair, MapPin, Send, ThumbsUp } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { categories, departments, nextStatuses, priorities, statuses } from '../shared/civic.js';
 import { api, useApi } from './api.js';
 import { CategoryIcon, ErrorNotice, formatDate, Loading, PageHeading, StatusBadge } from './components.jsx';
+import { useDeviceLocation } from './location.jsx';
 import { useSession } from './session.jsx';
 
-const initial = { title: '', category: '', description: '', address: '', lat: '', lng: '' };
+const initial = { title: '', category: '', description: '', address: '' };
+const emptyCoordinates = { lat: '', lng: '' };
 const photoTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const Map = lazy(() => import('./map.jsx'));
 
@@ -28,12 +30,13 @@ export function ReportForm() {
   const [preview, setPreview] = useState('');
   const [duplicate, setDuplicate] = useState(null);
   const [error, setError] = useState('');
-  const [locationError, setLocationError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [locating, setLocating] = useState(false);
-  const [accuracy, setAccuracy] = useState(null);
-  const locationRequest = useRef(0);
-  const point = coordinates(input.lat, input.lng);
+  const [manualCoordinates, setManualCoordinates] = useState(null);
+  const { position, status, requestLocation } = useDeviceLocation();
+  const liveCoordinates = position ? { lat: position.latitude.toFixed(6), lng: position.longitude.toFixed(6) } : emptyCoordinates;
+  const fields = manualCoordinates ?? liveCoordinates;
+  const point = manualCoordinates ? coordinates(fields.lat, fields.lng) : position && [position.latitude, position.longitude];
+  const accuracy = manualCoordinates === null && Number.isFinite(position?.accuracy) ? Math.ceil(position.accuracy) : null;
 
   useEffect(() => {
     if (!photo) { setPreview(''); return undefined; }
@@ -42,42 +45,30 @@ export function ReportForm() {
     return () => URL.revokeObjectURL(url);
   }, [photo]);
 
-  function finishLocationRequest() {
-    locationRequest.current += 1;
-    setLocating(false);
-    setLocationError('');
-  }
-
   function update(name, value) {
-    if (name === 'lat' || name === 'lng') {
-      finishLocationRequest();
-      setAccuracy(null);
-    }
     setInput((prior) => ({ ...prior, [name]: value }));
     setDuplicate(null);
   }
   const field = (name) => ({ value: input[name], onChange: (event) => update(name, event.target.value) });
 
-  function pin([latitude, longitude], estimate = null) {
-    finishLocationRequest();
-    setInput((prior) => ({ ...prior, lat: latitude.toFixed(6), lng: longitude.toFixed(6) }));
-    setAccuracy(Number.isFinite(estimate) ? Math.ceil(estimate) : null);
+  function setReportCoordinates(next) {
+    setManualCoordinates(next);
     setDuplicate(null);
   }
 
-  function locate() {
-    if (!navigator.geolocation) { setLocationError('Location permission is unavailable. Pick a point on the map or enter the address.'); return; }
-    const request = ++locationRequest.current;
-    setLocating(true);
-    setLocationError('');
-    navigator.geolocation.getCurrentPosition(({ coords }) => {
-      if (request === locationRequest.current) pin([coords.latitude, coords.longitude], coords.accuracy);
-    }, () => {
-      if (request !== locationRequest.current) return;
-      setLocationError('Your location could not be read. Pick a point on the map or enter the address.');
-      setLocating(false);
-    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 });
+  function pin([latitude, longitude]) {
+    setReportCoordinates({ lat: latitude.toFixed(6), lng: longitude.toFixed(6) });
   }
+
+  function useCurrentPosition() {
+    setReportCoordinates(null);
+    if (status !== 'ready' && status !== 'locating') requestLocation();
+  }
+
+  const coordinateField = (name) => ({
+    value: fields[name],
+    onChange: (event) => setReportCoordinates({ ...fields, [name]: event.target.value }),
+  });
 
   function selectPhoto(event) {
     const file = event.target.files[0];
@@ -94,9 +85,13 @@ export function ReportForm() {
   async function submit(event, confirmed = false) {
     event?.preventDefault();
     setError('');
-    if ((input.lat || input.lng) && !point) { setError('Enter a valid latitude and longitude, or clear both.'); return; }
-    if (input.title.trim().length < 8 || input.description.trim().length < 15 || input.address.trim().length < 3) {
-      setError('Enter at least 8 characters for the title, 15 for the description, and 3 for the location.');
+    if ((fields.lat || fields.lng) && !point) { setError('Enter a valid latitude and longitude, or clear both.'); return; }
+    if (input.title.trim().length < 8 || input.description.trim().length < 15) {
+      setError('Enter at least 8 characters for the title and 15 for the description.');
+      return;
+    }
+    if ((!point || input.address.trim()) && input.address.trim().length < 3) {
+      setError('Use a location pin or enter an address or landmark of at least 3 characters.');
       return;
     }
     setSaving(true);
@@ -129,16 +124,23 @@ export function ReportForm() {
         {preview && <img className="photo-preview" alt="Selected photo preview" src={preview} />}
       </section>
       <section className="panel form-panel">
-        <div className="section-title"><h2>Location</h2><p>Add a landmark. An exact pin helps identify nearby reports.</p></div>
-        <label>Address or landmark <input required minLength={3} maxLength={180} placeholder="Bus shelter, Esplanade" {...field('address')} /></label>
+        <div className="section-title"><h2>Location</h2><p>{position && manualCoordinates === null
+          ? 'The pin follows your device. Move it to report a different location.'
+          : 'Use a location pin or enter an address or landmark.'}</p></div>
+        <label>Address or landmark <input minLength={3} maxLength={180} placeholder={point ? 'Optional with a pin' : 'Enter a nearby landmark'} {...field('address')} /></label>
         <LocationMap point={point} onPick={pin} />
-        <button type="button" className="button secondary location-button" disabled={locating} onClick={locate}>
-          <Crosshair size={17} /> {locating ? 'Finding location…' : 'Use my location'}
-        </button>
-        <ErrorNotice>{locationError}</ErrorNotice>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="button secondary" disabled={status === 'locating' && manualCoordinates === null} onClick={useCurrentPosition}>
+            <Crosshair size={17} /> {status === 'locating' && manualCoordinates === null ? 'Finding location…' : 'Use my location'}
+          </button>
+          {(fields.lat || fields.lng) && <button type="button" className="button secondary" onClick={() => setReportCoordinates(emptyCoordinates)}>Clear pin</button>}
+        </div>
+        {manualCoordinates === null && <ErrorNotice>{status === 'denied'
+          ? 'Location access is blocked. Allow it in your browser or enter the location manually.'
+          : status === 'unavailable' ? 'Your location could not be read. Pick a point on the map or enter the address.' : ''}</ErrorNotice>}
         {accuracy !== null && <p className="muted" role="status">Estimated location accuracy: ±{accuracy} m</p>}
-        <div className="coordinates"><label>Latitude <input inputMode="decimal" placeholder="Optional" {...field('lat')} /></label>
-          <label>Longitude <input inputMode="decimal" placeholder="Optional" {...field('lng')} /></label></div>
+        <div className="coordinates"><label>Latitude <input inputMode="decimal" placeholder="Optional" {...coordinateField('lat')} /></label>
+          <label>Longitude <input inputMode="decimal" placeholder="Optional" {...coordinateField('lng')} /></label></div>
       </section>
       <div className="form-actions">
         <ErrorNotice>{error}</ErrorNotice>

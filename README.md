@@ -30,6 +30,8 @@ If the bundled MongoDB process stops unexpectedly, the app attempts to restart i
 
 Duplicate checks compare open complaints of the same category within 200 metres when a pin is provided. Without a pin, the check matches the normalized location label. The user may review the suggested report or confirm a separate submission. The community listing shows report titles and the entered location label. It omits the exact pin, attached photo, description, and reporter identity from other residents’ views.
 
+Select **Enable live location** in the dashboard or **Use my location** on the report form and allow browser access. The dashboard shows the device’s current coordinates and a new report follows that location until you move, edit, or clear the pin manually. A pin is sufficient to submit a report, with a landmark optional. Browser location requires HTTPS or localhost.
+
 ## Integration settings
 
 Copy [the example environment file](.env.example) to `.env` only when you need to change defaults. Server-side credentials belong in `.env` or private environment settings. The application works with no external API credentials and no public internet traffic after setup.

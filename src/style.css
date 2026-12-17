@@ -86,7 +86,10 @@ input::placeholder, textarea::placeholder { color: #607167; }
 .workspace { min-width: 0; }
 .topbar { display: flex; gap: 12px; align-items: center; justify-content: space-between; min-height: 63px; padding-inline: clamp(18px, 4vw, 48px); border-bottom: 1px solid #e0e8e2; background: #fff; }
 .topbar > span, .topbar > div { display: flex; align-items: center; gap: 9px; color: #42584e; font-size: 13px; font-weight: 570; }
-.topbar > span svg { color: var(--color-accent); }
+.topbar .topbar-location { min-width: 0; }
+.topbar-location svg { flex-shrink: 0; color: var(--color-accent); }
+.topbar-location button { color: var(--color-accent); text-align: left; }
+.topbar-location button:hover:not(:disabled) { text-decoration: underline; }
 .connection { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; padding: 5px 9px; border-radius: 999px; background: #f0f2ef; font-size: 12px; }
 .connection i, .bell-button i { width: 7px; height: 7px; border-radius: 50%; background: #936400; }
 .connection.online { background: #e9f7ed; color: #175c42; }
@@ -199,7 +202,7 @@ progress { width: 100%; height: 10px; accent-color: #1d8061; }
 .map-caption { position: absolute; z-index: 1; bottom: 4px; right: 4px; padding: 2px 5px; border-radius: 4px; color: #263e34; background: #fffffff0; font-size: 10px; pointer-events: none; }
 .leaflet-tooltip.landmark { border: 0; box-shadow: none; background: #f8fdf8ec; color: #344f43; padding: 1px 3px; font-size: 10px; }
 .leaflet-tooltip.landmark::before { display: none; }
-.location-button, .support-button { justify-self: start; }
+.support-button { justify-self: start; }
 .form-actions { grid-column: 1 / -1; display: flex; justify-content: end; gap: 8px; flex-wrap: wrap; }
 .form-actions .notice { flex: 0 0 100%; }
 .back { display: inline-flex; align-items: center; gap: 5px; margin-bottom: 13px; color: var(--color-accent); font-size: 14px; font-weight: 600; }

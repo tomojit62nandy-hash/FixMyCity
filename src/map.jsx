@@ -6,7 +6,10 @@ import 'leaflet/dist/leaflet.css';
 
 function LocalPin({ point, onPick }) {
   const map = useMap();
-  useMapEvents({ click: (event) => onPick?.([event.latlng.lat, event.latlng.lng]) });
+  useMapEvents({ click: (event) => {
+    const { lat, lng } = event.latlng.wrap();
+    onPick?.([lat, lng]);
+  } });
   useEffect(() => {
     if (point && !map.getBounds().pad(-0.15).contains(point)) map.panTo(point);
   }, [map, point]);
@@ -14,16 +17,17 @@ function LocalPin({ point, onPick }) {
 }
 
 function LocalMap({ point, onPick }) {
+  const showLandmarks = !point || (Math.abs(point[0] - city.center[0]) < 0.25 && Math.abs(point[1] - city.center[1]) < 0.25);
   return <div className="map-wrap">
     <MapContainer center={point || city.center} zoom={12} minZoom={2} maxZoom={18} scrollWheelZoom={false}
-      className="civic-map local-map" attributionControl={false} aria-label={'Offline neighborhood map of ' + city.name}>
-      {Object.values(city.landmarks).map(({ name, coordinates }) => <CircleMarker key={name} center={coordinates} radius={3}
+      className="civic-map local-map" attributionControl={false} aria-label="Offline report location map">
+      {showLandmarks && Object.values(city.landmarks).map(({ name, coordinates }) => <CircleMarker key={name} center={coordinates} radius={3}
         interactive={false} pathOptions={{ color: '#557870', fillOpacity: 0.7, weight: 1 }}>
         <Tooltip permanent direction="top" className="landmark">{name}</Tooltip>
       </CircleMarker>)}
       <LocalPin point={point} onPick={onPick} />
     </MapContainer>
-    <span className="map-caption">{city.name} · offline landmark map</span>
+    <span className="map-caption">{showLandmarks ? city.name + ' · offline landmark map' : 'Offline map · pinned coordinates'}</span>
   </div>;
 }
 

@@ -4,6 +4,7 @@ import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes } from 'r
 import { ArrowRight, Bell, Building2, ClipboardList, LayoutGrid, LogOut, MapPin, Menu, Plus, ShieldCheck, Users, X } from 'lucide-react';
 import { city, cityLabel, departments, roles } from '../shared/civic.js';
 import { SessionProvider, useSession } from './session.jsx';
+import { LocationProvider, useDeviceLocation } from './location.jsx';
 import { useApi } from './api.js';
 import { Brand, Empty, ErrorNotice, Loading } from './components.jsx';
 import { Accounts, Community, Dashboard, Inbox, Reports } from './pages.jsx';
@@ -81,7 +82,13 @@ function Guard({ roles: allowedRoles }) {
 }
 
 function Portal() {
+  const { user } = useSession();
+  return <LocationProvider key={user.id}><PortalLayout /></LocationProvider>;
+}
+
+function PortalLayout() {
   const { user, signOut, inboxVersion, connection } = useSession();
+  const { position, status, requestLocation } = useDeviceLocation();
   const { data } = useApi(user.role === 'citizen' ? '/complaints/notifications' : null, inboxVersion);
   const unread = data?.notifications?.filter((item) => item.unread).length || 0;
   const [menu, setMenu] = useState(false);
@@ -113,8 +120,16 @@ function Portal() {
     </aside>
     <div className="workspace">
       <header className="topbar">
-        <span><MapPin size={16} /> {departments[user.department] || cityLabel}</span>
+        <div className="topbar-location">
+          <MapPin size={16} aria-hidden="true" />
+          {position
+            ? <span aria-label="Current location">Live location · {position.latitude.toFixed(4)}, {position.longitude.toFixed(4)}</span>
+            : <button type="button" disabled={status === 'locating'} onClick={requestLocation}>
+              {status === 'locating' ? 'Finding your location…' : status === 'denied' ? 'Location blocked · try again' : 'Enable live location'}
+            </button>}
+        </div>
         <div>
+          {departments[user.department] && <span className="hidden sm:inline">{departments[user.department]}</span>}
           <span className={'connection' + (connection ? ' online' : '')}><i />{connection ? 'Live updates' : 'Connecting'}</span>
           {user.role === 'citizen' && <Link className="icon-button bell-button" to="/notifications" aria-label={'Notifications' + (unread ? ', ' + unread + ' unread' : '')}>
             <Bell size={19} />{unread > 0 && <i />}</Link>}

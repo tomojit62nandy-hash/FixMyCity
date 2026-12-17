@@ -19,7 +19,7 @@ test('citizen submits a report, admin assigns it, municipal staff resolves it', 
   await expect(page).toHaveTitle(/Fix My City/);
   await page.getByRole('button', { name: 'Citizen', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Welcome, Ananya.' })).toBeVisible();
-  await expect(page.getByRole('banner').getByText('Kolkata, West Bengal')).toBeVisible();
+  await expect(page.getByRole('banner').getByText('Live location · 22.5798, 88.3722')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Recent reports' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('desktop-overview.png'), fullPage: true });
   await page.getByRole('link', { name: 'Report an issue' }).last().click();

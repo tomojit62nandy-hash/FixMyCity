@@ -75,7 +75,7 @@ export function createComplaintsRouter({ complaints, users, requireUser, allowRo
     const { title = '', address = '', description = '', category, lat, lng, confirmDuplicate } = req.body || {};
     if (typeof title !== 'string' || title.trim().length < 8 || title.length > 100 ||
         typeof description !== 'string' || description.trim().length < 15 || description.length > 2000 ||
-        typeof address !== 'string' || address.trim().length < 3 || address.length > 180 ||
+        typeof address !== 'string' || address.length > 180 ||
         !Object.hasOwn(categories, category)) {
       return res.status(400).json({ message: 'Provide a title (8–100 characters), description (15–2,000), category and location.' });
     }
@@ -89,6 +89,10 @@ export function createComplaintsRouter({ complaints, users, requireUser, allowRo
       }
       location = { type: 'Point', coordinates: [longitude, latitude] };
     }
+    const landmark = address.trim();
+    if ((!location || landmark) && landmark.length < 3) {
+      return res.status(400).json({ message: 'Use a location pin or enter an address or landmark of at least 3 characters.' });
+    }
     let type;
     if (req.file) {
       type = photoType(req.file.buffer);
@@ -100,7 +104,7 @@ export function createComplaintsRouter({ complaints, users, requireUser, allowRo
         ...openCategory,
         location: { $near: { $geometry: location, $maxDistance: 200 } },
       }, omitPhoto)
-      : await complaints.findOne({ ...openCategory, addressKey: address.trim().toLowerCase() }, omitPhoto);
+      : await complaints.findOne({ ...openCategory, addressKey: landmark.toLowerCase() }, omitPhoto);
     if (duplicate && confirmDuplicate !== duplicate._id) {
       return res.status(409).json({ message: 'A similar open report already exists nearby.', duplicate: complaintView(duplicate, req.user) });
     }
@@ -109,8 +113,8 @@ export function createComplaintsRouter({ complaints, users, requireUser, allowRo
     const photo = req.file && await integrations.savePhoto(id, req.file.buffer, type);
     const complaint = {
       _id: id,
-      title: title.trim(), description: description.trim(), address: address.trim(),
-      addressKey: address.trim().toLowerCase(), category, citizenId: req.user._id,
+      title: title.trim(), description: description.trim(), address: landmark || 'Pinned location',
+      ...(landmark && { addressKey: landmark.toLowerCase() }), category, citizenId: req.user._id,
       status: 'reported', priority: 'normal', department: '', hasPhoto: Boolean(photo),
       revision: 0, voters: [], createdAt: now, updatedAt: now,
       history: [{ kind: 'reported', at: now, text: 'Complaint submitted', notify: false }],

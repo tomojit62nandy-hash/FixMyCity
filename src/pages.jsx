@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, Bell, Building2, CheckCircle2, ClipboardList, Clock3, MapPin, Plus, ThumbsUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { categories, city, departments, roles } from '../shared/civic.js';
+import { categories, departments, roles } from '../shared/civic.js';
 import { api, useApi } from './api.js';
 import { useSession } from './session.jsx';
 import { CategoryIcon, Empty, ErrorNotice, Filters, formatDate, Loading, PageHeading, ReportTable, StatusBadge } from './components.jsx';
@@ -32,7 +32,7 @@ export function Dashboard() {
   const admin = user.role === 'admin';
   return <>
     <PageHeading label="Overview" title={citizen ? 'Welcome, ' + user.name.split(/\s+/)[0] + '.' : admin ? 'City operations' : 'Municipal dashboard'}
-      description={citizen ? 'Track your reports and help keep ' + city.name + ' running.' : admin ? 'Monitor complaints, assignments, and citywide progress.' : 'Keep residents informed as you work through assigned complaints.'}
+      description={citizen ? 'Track your reports and follow repairs in your area.' : admin ? 'Monitor complaints, assignments, and citywide progress.' : 'Keep residents informed as you work through assigned complaints.'}
       action={citizen ? newReport : <Link className="button primary" to="/reports">Open {admin ? 'complaints' : 'work queue'} <ArrowRight size={18} /></Link>} />
     <ErrorNotice>{error}</ErrorNotice>
     {error && <button className="button secondary" onClick={refresh}>Retry</button>}
